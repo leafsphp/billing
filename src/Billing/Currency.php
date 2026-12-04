@@ -25,7 +25,9 @@ class Currency
             'conversion' => _env('BILLING_CURRENCY_DISPLAY_CONVERSION', null),
         ];
 
-        $billing = \Leaf\Config::getStatic('billing');
+        // get() resolves the singleton factory; getStatic() would hand back
+        // the unresolved closure and ->config() on it would fatal
+        $billing = \Leaf\Config::getStatic('billing') ? \Leaf\Config::get('billing') : null;
 
         if (!$billing) {
             return $defaults;
