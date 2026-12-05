@@ -1,272 +1,189 @@
 <script>
-    import { onMount } from "svelte";
-    import { page } from '@inertiajs/svelte'
-    import { cn } from "@/utils";
+    import { page } from "@inertiajs/svelte";
 
     // Access props from the page store
     const auth = $page.props.auth;
     const billing = $page.props.billing;
 
-    // Reactive variables
-    let billingInterval = billing.periods[0];
-    const tiers = billing.tiers;
+    const periods = billing.periods || [];
+    const tiers = Object.values(billing.tiers || {});
+    const currentPlan = auth.user.subscription?.plan_id ?? null;
+    const subscribed = Boolean(auth.user.hasSubscription);
 
-    // Helper functions
-    function formatCurrency(amount, currency = 'usd') {
-        return new Intl.NumberFormat('en-US', {
-            style: 'currency',
-            currency: currency,
-            minimumFractionDigits: 0
-        }).format(amount);
+    let billingInterval = periods[0];
+
+    $: visible = tiers.filter((tier) => tier.billingPeriod === billingInterval);
+
+    $: columns =
+        visible.length === 1
+            ? "lg:max-w-md"
+            : visible.length === 2
+              ? "lg:max-w-4xl lg:grid-cols-2"
+              : "lg:grid-cols-3";
+
+    // Billing formats each price in your display currency
+    function price(tier) {
+        return tier.formattedPrice ?? `${tier.currencySymbol ?? ""}${tier.price ?? 0}`;
     }
 
-    function getTierData(tier) {
-        return tier.periods[billingInterval] || {};
+    // monthly becomes month, yearly becomes year
+    function unit(period) {
+        return period === "daily" ? "day" : period.replace(/ly$/, "");
     }
 
-    // Reactive declarations
-    $: groupedTiers = (() => {
-        const result = {};
+    function label(period) {
+        return period.charAt(0).toUpperCase() + period.slice(1);
+    }
 
-        if (!tiers || Object.keys(tiers).length === 0) return {};
+    function note(tier, period) {
+        return tier.trialDays && !subscribed
+            ? `${tier.trialDays} days free, then ${price(tier)} a ${unit(period)}.`
+            : "Cancel any time.";
+    }
 
-        Object.values(tiers).forEach((tier) => {
-            if (!result[tier.name]) {
-                result[tier.name] = {
-                    name: tier.name,
-                    description: tier.description,
-                    features: tier.features,
-                    periods: {},
-                };
-            }
-
-            result[tier.name].periods[tier.billingPeriod] = {
-                price: tier.price,
-                id: tier.id,
-                link: tier.link,
-                currency: tier.currency || "usd",
-                popular: tier.popular,
-            };
-        });
-
-        return result;
-    })();
-
-    // Convert to array and sort by price (lowest first)
-    $: tiersArray = Object.values(groupedTiers).sort((a, b) => {
-        const aPrice = a.periods[billingInterval]?.price || 0;
-        const bPrice = b.periods[billingInterval]?.price || 0;
-        return aPrice - bPrice;
-    });
-
-    // Function to handle billing interval change
     function setBillingInterval(interval) {
         billingInterval = interval;
     }
 </script>
 
-<div class="bg-gradient-to-b from-gray-900 to-black py-20 rounded-lg">
-    <div class="mx-auto max-w-7xl px-6 lg:px-8">
-        <div class="mx-auto max-w-2xl sm:text-center">
-            <span
-                class="inline-flex items-center rounded-md bg-indigo-500/10 px-3 py-1 text-sm font-medium text-indigo-400 ring-1 ring-inset ring-indigo-500/20 mb-4"
-            >
-                Subscription Plans
-            </span>
-            <h2
-                class="text-3xl font-bold tracking-tight text-white sm:text-4xl bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400"
-            >
-                Choose your plan
-            </h2>
-            <p class="mt-6 text-lg leading-8 text-gray-300">
-                Select the perfect plan for your needs with flexible billing
-                options.
-            </p>
-        </div>
+<!--
+    Your plans, read from the tiers in config/billing.php.
+    The colours come from the app theme in app/views/css/app.css.
+-->
+<section class="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
+    <div class="mx-auto max-w-2xl text-center">
+        <h2 class="text-4xl font-semibold sm:text-5xl">Choose your plan</h2>
+        <p class="mt-4 text-lg text-muted-foreground">
+            {subscribed
+                ? "Switch plans whenever your needs change."
+                : "Pick the plan that fits. You can switch later."}
+        </p>
 
-        <div class="mt-10 flex justify-center">
+        {#if periods.length > 1}
             <div
-                class="relative flex rounded-full bg-gray-800/40 p-1.5 backdrop-blur-sm shadow-lg border border-gray-700/50"
+                class="mt-10 inline-flex items-center gap-1 rounded-full border bg-card p-1 dark:bg-white/[0.04]"
+                role="group"
+                aria-label="Billing period"
             >
-                <button
-                    type="button"
-                    class="{billingInterval === 'monthly'
-                        ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 shadow-md shadow-indigo-500/20'
-                        : 'hover:bg-gray-700/50 text-gray-300'}
-            rounded-full py-2.5 px-8 text-sm font-medium text-white focus:outline-none transition-all duration-200 ease-in-out"
-                    on:click={() => setBillingInterval("monthly")}
-                >
-                    Monthly
-                </button>
-                <button
-                    type="button"
-                    class="{billingInterval === 'yearly'
-                        ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 shadow-md shadow-indigo-500/20'
-                        : 'hover:bg-gray-700/50 text-gray-300'}
-            ml-1 rounded-full py-2.5 px-8 text-sm font-medium text-white focus:outline-none transition-all duration-200 ease-in-out"
-                    on:click={() => setBillingInterval("yearly")}
-                >
-                    Yearly
-                    <!-- you can add other touches like this -->
-                    <!-- <span class="ml-1.5 inline-flex items-center rounded-full bg-indigo-800 px-2 py-0.5 text-xs font-medium text-white">
-            Save 20%
-          </span> -->
-                </button>
-            </div>
-        </div>
-
-        <!-- Pricing cards -->
-        <div
-            class="mx-auto mt-16 grid max-w-md grid-cols-1 gap-10 lg:max-w-7xl {tiersArray.length === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}"
-        >
-            {#each tiersArray as tier, index}
-                {@const tierData = tier.periods[billingInterval] || {}}
-                {@const isHighlighted = tierData.popular}
-
-                <div class="h-full">
-                    <div
-                        class="relative group h-full {isHighlighted ? 'z-10 scale-105' : ''}"
+                {#each periods as period (period)}
+                    <button
+                        type="button"
+                        aria-pressed={billingInterval === period}
+                        class="inline-flex h-9 items-center rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors aria-pressed:bg-foreground aria-pressed:text-background"
+                        on:click={() => setBillingInterval(period)}
                     >
-                        <div
-                            class="absolute -inset-px bg-gradient-to-r {isHighlighted ? 'from-purple-600 to-indigo-600 opacity-60' : 'from-indigo-500 to-purple-600 opacity-0'} rounded-3xl blur-[6px] transition duration-300 group-hover:duration-200 {isHighlighted ? 'group-hover:opacity-90' : 'group-hover:opacity-80'}"
-                        ></div>
-                        <div
-                            class="relative bg-gradient-to-b from-gray-800/80 to-gray-900/90 p-7 py-10 rounded-3xl border {isHighlighted ? 'border-indigo-500/50' : 'border-gray-700/50'} shadow-xl backdrop-blur-sm h-full"
-                        >
-                            {#if isHighlighted}
-                                <div
-                                    class="absolute -top-4 left-0 right-0 flex justify-center"
-                                >
-                                    <span
-                                        class="bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-1 text-xs font-semibold uppercase tracking-wider text-white rounded-full shadow-md shadow-indigo-500/20"
-                                    >
-                                        Most Popular
-                                    </span>
-                                </div>
-                            {/if}
-
-                            <div class="flex items-center justify-between mb-6">
-                                <div>
-                                    <h2 class="text-xl font-bold text-white">
-                                        {tier.name}
-                                    </h2>
-                                    <p class="text-sm text-indigo-200/70 mt-1">
-                                        {tier.description}
-                                    </p>
-                                </div>
-                                <div
-                                    class="h-10 w-10 rounded-full {isHighlighted ? 'bg-indigo-500/20' : 'bg-indigo-500/10'} flex items-center justify-center">
-                                    <!-- you can add icons like this. We've set up some for popular tier names -->
-                                    {#if tier.name === 'Pro' || tier.name === 'professional'}
-                                        <svg class="h-5 w-5 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                                        </svg>
-                                    {:else if tier.name === 'Starter' || tier.name === 'Basic'}
-                                        <svg class="h-5 w-5 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                        </svg>
-                                    {:else}
-                                        <svg class="h-5 w-5 text-indigo-400" xmlns="http://www.w3.org/2000/svg"
-                                            fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                                        </svg>
-                                    {/if}
-                                </div>
-                            </div>
-
-
-                            <div class="relative flex flex-col bg-black/30 p-6 rounded-2xl border shadow-inner {isHighlighted ? 'border-indigo-500/30' : 'border-gray-800/50'}">
-                                <div class="flex justify-center items-center mb-6">
-                                    <span class="text-5xl font-bold text-white">
-                                        <!-- you can update the minimumFractionDigits to display in the format 10.00 -->
-                                        {formatCurrency(tierData.price || 0, tierData.currency)}
-                                    </span>
-                                    <span class="ml-2 text-sm text-indigo-200/70">
-                                        <span class="font-medium text-indigo-300">
-                                            per {billingInterval.replace('ly', '')}
-                                        </span>
-                                        <br />
-                                        <span>
-                                            plus local taxes
-                                        </span>
-                                    </span>
-                                </div>
-
-                                <a 
-                                   href={tierData.link || '#'}
-                                   class="group/button relative overflow-hidden rounded-lg block px-4 py-3 shadow-md transition-all duration-300 hover:shadow-lg hover:shadow-indigo-500/25 text-center {isHighlighted ? 'bg-gradient-to-r from-indigo-500 to-purple-600' : 'bg-gradient-to-r from-indigo-500 to-indigo-600'} {auth.user.subscription?.plan_id === tierData.id ? 'cursor-not-allowed' : 'cursor-pointer'}"
-                                   on:click={(e) => {
-                                       if (auth.user.subscription?.plan_id === tierData.id) {
-                                           e.preventDefault();
-                                       }
-                                   }}>
-                                    <div
-                                        class="relative z-10 flex items-center justify-center text-sm font-semibold text-white">
-                                        {#if auth.user.subscription?.plan_id === tierData.id}
-                                            <span class="text-white">
-                                                Current Plan
-                                            </span>
-                                        {:else}
-                                            {auth.user.hasSubscription ? 'Switch to plan' : 'Subscribe now'}
-                                            <svg class="ml-2 h-4 w-4 transition-transform duration-300 group-hover/button:translate-x-1"
-                                                xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                                stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                    d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                            </svg>
-                                        {/if}
-                                    </div>
-                                    <div
-                                        class="absolute inset-0 z-0 opacity-0 transition-opacity duration-300 group-hover/button:opacity-100 {isHighlighted ? 'bg-gradient-to-r from-purple-600 to-indigo-600' : 'bg-gradient-to-r from-indigo-600 to-indigo-500'}">
-                                    </div>
-                                </a>
-
-                                <p class="mt-4 flex justify-center text-sm text-indigo-200/60 sm:space-x-2">
-                                    <span>
-                                        {tierData.trialDays && !auth.user.hasSubscription
-                                            ? `${tierData.trialDays} days free trial`
-                                            : 'Cancel anytime. No setup fees.'}
-                                    </span>
-                                </p>
-                            </div>
-
-                            <h3 class="sr-only">
-                                {tier.name} plan features
-                            </h3>
-
-                            <ul class="mt-8 space-y-5 text-sm text-indigo-200/70">
-                                {#each tier.features as feature, featureIndex}
-                                    <li class="flex gap-3">
-                                        <div
-                                            class="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full {isHighlighted ? 'bg-indigo-500/20' : 'bg-indigo-500/10'} text-indigo-400">
-                                            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                                viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                    d="M5 13l4 4L19 7" />
-                                            </svg>
-                                        </div>
-                                        <p>
-                                            <strong class="font-semibold text-white">
-                                                {feature.title ?? feature.description}
-                                            </strong>
-                                            {#if feature?.title && feature?.description}
-                                                <span class="block text-indigo-200/60 mt-1">
-                                                    {feature.description}
-                                                </span>
-                                            {/if}
-                                        </p>
-                                    </li>
-                                {/each}
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            {/each}
-        </div>
+                        {label(period)}
+                    </button>
+                {/each}
+            </div>
+        {/if}
     </div>
-</div>
+
+    <ul class="mx-auto mt-12 grid max-w-md gap-4 lg:max-w-none {columns}">
+        {#each visible as tier (tier.id)}
+            {@const popular = Boolean(tier.popular)}
+            {@const soft = popular ? "opacity-70" : "text-muted-foreground"}
+
+            <li
+                class="flex flex-col rounded-xl border p-6 sm:p-8 {popular
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'bg-card dark:bg-white/[0.04]'}"
+            >
+                <div class="flex items-start justify-between gap-4">
+                    <h3 class="text-2xl font-semibold">{tier.name}</h3>
+                    {#if popular}
+                        <span
+                            class="inline-flex h-7 shrink-0 items-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                        >
+                            Most popular
+                        </span>
+                    {/if}
+                </div>
+                <p class="mt-1 {soft}">{tier.description ?? ""}</p>
+
+                <p class="mt-8 flex items-baseline gap-2">
+                    <span
+                        class="font-display text-5xl font-semibold tracking-tight tabular-nums"
+                    >
+                        {price(tier)}
+                    </span>
+                    <span class="text-sm {soft}">
+                        a {unit(billingInterval)}, plus tax
+                    </span>
+                </p>
+
+                {#if currentPlan === tier.id}
+                    <span
+                        class="mt-8 inline-flex h-11 items-center justify-center gap-2 rounded-md border px-5 text-sm font-semibold {popular
+                            ? 'border-background/30'
+                            : ''}"
+                    >
+                        <svg
+                            class="size-4"
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M20 6 9 17l-5-5"></path>
+                        </svg>
+                        Your current plan
+                    </span>
+                {:else}
+                    <a
+                        href={tier.link || "#"}
+                        class="mt-8 inline-flex h-11 items-center justify-center rounded-md px-5 text-sm font-semibold transition-colors {popular
+                            ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                            : 'border hover:bg-accent'}"
+                    >
+                        {subscribed ? "Switch to " : "Choose "}{tier.name}
+                    </a>
+                {/if}
+
+                <p class="mt-3 text-center text-sm {soft}">
+                    {note(tier, billingInterval)}
+                </p>
+
+                <ul
+                    class="mt-8 grid gap-4 border-t pt-8 text-sm {popular
+                        ? 'border-background/20'
+                        : ''}"
+                >
+                    {#each tier.features || [] as feature}
+                        <li class="flex items-start gap-3">
+                            <svg
+                                class="mt-0.5 size-4 shrink-0 {popular
+                                    ? 'text-primary'
+                                    : 'text-link'}"
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M20 6 9 17l-5-5"></path>
+                            </svg>
+                            <span>
+                                <span class="font-medium">
+                                    {feature.title ?? feature.description ?? feature}
+                                </span>
+                                {#if feature.title && feature.description}
+                                    <span class="mt-0.5 block {soft}">
+                                        {feature.description}
+                                    </span>
+                                {/if}
+                            </span>
+                        </li>
+                    {/each}
+                </ul>
+            </li>
+        {/each}
+    </ul>
+</section>
