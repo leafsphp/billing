@@ -5,8 +5,8 @@ namespace Leaf\Billing;
 /**
  * Leaf Billing
  * -----------
- * Unified billing system for Leaf. Works with Stripe and Paystack,
- * and more providers coming soon.
+ * Unified billing system for Leaf. Works with Stripe, Paystack,
+ * Paddle and Seev.
  */
 interface BillingProvider
 {
