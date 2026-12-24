@@ -205,11 +205,19 @@ class Session
         $tier = billing()->tier($currentSubscription['plan_id']);
         $period = rtrim($tier['billingPeriod'] ?? 'monthly', 'ly');
 
+        // some providers only create the subscription after the first
+        // payment, and until then the session stands in for it. A real
+        // subscription id that a webhook already saved is never replaced
+        // by that stand-in.
+        $subscriptionId = ($this->subscriptionId() === $this->id() && !empty($currentSubscription['subscription_id']))
+            ? $currentSubscription['subscription_id']
+            : $this->subscriptionId();
+
         db()
             ->update('subscriptions')
             ->params([
                 'status' => $currentSubscription['trial_ends_at'] ? Subscription::STATUS_TRIAL : Subscription::STATUS_ACTIVE,
-                'subscription_id' => $this->subscriptionId(),
+                'subscription_id' => $subscriptionId,
                 'start_date' => tick()->format('YYYY-MM-DD HH:mm:ss'),
                 'end_date' => tick()->add(1, $period)->format('YYYY-MM-DD HH:mm:ss'),
             ])

@@ -151,3 +151,38 @@ test('session activation fails for one-time payments and unknown sessions', func
     $unknown = new Session((object) ['id' => 'cs_missing', 'subscription' => 'sub_y']);
     expect($unknown->activateSubscription())->toBeFalse();
 });
+
+test('session activation keeps a subscription id a webhook already saved', function () {
+    $id = seedSubscription([
+        'status' => Subscription::STATUS_INCOMPLETE,
+        'subscription_id' => 'sub_saved_by_webhook',
+    ]);
+
+    // the provider has not attached the subscription to the payment yet,
+    // so the session stands in for it
+    $session = new Session((object) [
+        'id' => 'cs_test_123',
+        'subscription' => 'cs_test_123',
+    ]);
+
+    expect($session->activateSubscription())->toBeTrue();
+
+    $row = subscriptionRow($id);
+    expect($row['status'])->toBe(Subscription::STATUS_ACTIVE);
+    expect($row['subscription_id'])->toBe('sub_saved_by_webhook');
+});
+
+test('session activation uses the stand-in when no subscription id is saved yet', function () {
+    $id = seedSubscription([
+        'status' => Subscription::STATUS_INCOMPLETE,
+        'subscription_id' => null,
+    ]);
+
+    $session = new Session((object) [
+        'id' => 'cs_test_123',
+        'subscription' => 'cs_test_123',
+    ]);
+
+    expect($session->activateSubscription())->toBeTrue();
+    expect(subscriptionRow($id)['subscription_id'])->toBe('cs_test_123');
+});
