@@ -23,10 +23,19 @@ class CallbacksController extends Controller
             ]);
         }
 
-        if (!$billingSession->isSuccessful()) {
+        if ($billingSession->isExpired()) {
+            // the payment failed, was declined or was cancelled.
             // replace the line below with your own handler :-)
             return response()->json([
                 'message' => 'Payment failed',
+            ]);
+        }
+
+        if (!$billingSession->isSuccessful()) {
+            // Seev has not marked the payment paid yet. The webhook will
+            // still arrive. Replace the line below with your own handler :-)
+            return response()->json([
+                'message' => 'We could not confirm this payment yet',
             ]);
         }
 

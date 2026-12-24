@@ -12,7 +12,7 @@ namespace App\Controllers\Billing;
  */
 class SubscriptionCancellationsController extends Controller
 {
-    public function handle(string $tierId)
+    public function handle()
     {
         if (auth()->user()->cancelSubscription()) {
             // subscription cancellation has been initiated
