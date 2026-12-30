@@ -28,6 +28,12 @@ const TIERS = [
         'billingPeriod' => 'yearly',
         'amount' => 10000,
     ],
+    'price_daily' => [
+        'id' => 'price_daily',
+        'name' => 'Day Pass',
+        'billingPeriod' => 'daily',
+        'amount' => 100,
+    ],
 ];
 
 function db(): Db

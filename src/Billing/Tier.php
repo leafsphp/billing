@@ -35,6 +35,15 @@ class Tier
         $this->tierData['formattedPrice'] = Currency::format($this->tierData['price']);
     }
 
+    /**
+     * The unit of time a billing period lasts, for example `month` for
+     * `monthly`. Trimming `ly` works for every period except `daily`.
+     */
+    public static function interval(string $billingPeriod): string
+    {
+        return $billingPeriod === 'daily' ? 'day' : rtrim($billingPeriod, 'ly');
+    }
+
     public function __get($key)
     {
         return $this->tierData[$key] ?? null;
