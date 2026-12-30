@@ -202,7 +202,7 @@ class Event
         }
 
         $tier = billing()->tier($subscription['plan_id']);
-        $period = rtrim($tier['billingPeriod'] ?? 'monthly', 'ly');
+        $period = Tier::interval($tier['billingPeriod'] ?? 'monthly');
         $currentEnd = $subscription['end_date'] ?? null;
 
         // renew from the current period end when it's still in the future,

@@ -203,7 +203,7 @@ class Session
         // dates are recomputed at activation: checkout can happen long after
         // the session (and its provisional dates) were created
         $tier = billing()->tier($currentSubscription['plan_id']);
-        $period = rtrim($tier['billingPeriod'] ?? 'monthly', 'ly');
+        $period = Tier::interval($tier['billingPeriod'] ?? 'monthly');
 
         // some providers only create the subscription after the first
         // payment, and until then the session stands in for it. A real

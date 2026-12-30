@@ -50,6 +50,16 @@ test('renewSubscription extends end_date one billing period past the current one
     expect(strtotime($row['end_date']))->toBe(strtotime('+1 month', strtotime($end)));
 });
 
+test('renewSubscription extends a daily subscription by one day', function () {
+    $end = tick()->add(3, 'days')->format('YYYY-MM-DD HH:mm:ss');
+    $id = seedSubscription(['plan_id' => 'price_daily', 'status' => Subscription::STATUS_ACTIVE, 'end_date' => $end]);
+
+    $event = billingEvent('invoice.payment_succeeded', ['id' => 'sub_123']);
+
+    expect($event->renewSubscription())->toBeTrue();
+    expect(strtotime(subscriptionRow($id)['end_date']))->toBe(strtotime('+1 day', strtotime($end)));
+});
+
 test('renewSubscription recovers a past_due subscription from now', function () {
     $expired = tick()->subtract(2, 'days')->format('YYYY-MM-DD HH:mm:ss');
     $id = seedSubscription(['status' => Subscription::STATUS_PAST_DUE, 'end_date' => $expired]);
@@ -127,6 +137,23 @@ test('session activation marks the subscription active and refreshes dates', fun
     expect($row['status'])->toBe(Subscription::STATUS_ACTIVE);
     expect($row['subscription_id'])->toBe('sub_from_provider');
     expect(strtotime($row['end_date']))->toBeGreaterThan(time());
+});
+
+test('session activation gives a daily subscription one day', function () {
+    $id = seedSubscription(['plan_id' => 'price_daily']);
+
+    $session = new Session((object) [
+        'id' => 'cs_test_123',
+        'subscription' => 'sub_from_provider',
+    ]);
+
+    expect($session->activateSubscription())->toBeTrue();
+
+    $row = subscriptionRow($id);
+    $drift = strtotime($row['end_date']) - strtotime('+1 day', strtotime($row['start_date']));
+
+    // the two dates are read from the clock separately, a moment apart
+    expect(abs($drift))->toBeLessThanOrEqual(1);
 });
 
 test('session activation respects a pending trial', function () {
